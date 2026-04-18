@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food Flow Chart</title>
+<style>
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    margin: 0;
+    background: #f4f4f4;
+    color: #222;
+  }
+  .wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  h1 {
+    margin: 0 0 8px 0;
+    font-size: 34px;
+  }
+  p {
+    margin: 0 0 16px 0;
+    color: #444;
+  }
+  .card {
+    background: white;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.08);
+  }
+  .question {
+    font-size: 28px;
+    font-weight: bold;
+    margin-bottom: 18px;
+  }
+  .answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .answer-btn, .control-btn {
+    font-size: 21px;
+    padding: 14px 20px;
+    border-radius: 12px;
+    border: 1px solid #bbb;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .answer-btn {
+    background: #e8f0fe;
+  }
+  .answer-btn:hover {
+    background: #d7e7ff;
+  }
+  .control-btn {
+    background: #f3f3f3;
+  }
+  .path {
+    margin-top: 12px;
+    color: #555;
+    font-size: 18px;
+  }
+  .result {
+    background: #eefaf1;
+    border: 1px solid #b7dfc2;
+    border-radius: 12px;
+    padding: 16px;
+    margin-top: 12px;
+    display: none;
+  }
+  .result h2 {
+    margin: 0 0 10px 0;
+    font-size: 28px;
+  }
+  .result ul {
+    margin: 8px 0 0 22px;
+  }
+  .small {
+    color: #666;
+    font-size: 16px;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>What should we eat?</h1>
+  <p>Tap the answers to narrow by weight, price, ambience, flavor profile, staple, and meal format.</p>
+
+  <div class="card">
+    <div id="question" class="question"></div>
+    <div id="answers" class="answers"></div>
+
+    <div class="answers">
+      <button class="control-btn" type="button" id="backBtn">Back</button>
+      <button class="control-btn" type="button" id="resetBtn">Reset</button>
+    </div>
+
+    <div id="path" class="path"></div>
+
+    <div id="result" class="result">
+      <h2 id="resultTitle"></h2>
+      <div id="resultText"></div>
+      <ul id="resultList"></ul>
+      <div id="resultNote" class="small"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const tree = {
+  start: {
+    question: "Do you want something light or heavy?",
+    answers: [
+      { text: "Light", next: "light_service" },
+      { text: "Heavy", next: "heavy_price" }
+    ]
+  },
+
+  light_service: {
+    question: "Fast/casual or sit-down?",
+    answers: [
+      { text: "Fast / Casual", next: "light_fast_price" },
+      { text: "Sit-down", next: "light_sit_ambience" }
+    ]
+  },
+
+  light_fast_price: {
+    question: "Cheap or mid-range?",
+    answers: [
+      { text: "Cheap", next: "light_fast_flavor" },
+      { text: "Mid-range", next: "light_fast_flavor" }
+    ]
+  },
+
+  light_fast_flavor: {
+    question: "What flavor direction sounds best?",
+    answers: [
+      { text: "Bright / Fresh / Citrusy", next: "light_fresh_staple" },
+      { text: "Rich / Savory / Fatty", next: "light_rich_staple" },
+      { text: "Spicy / Bold", next: "light_spicy_staple" },
+      { text: "Sweet-forward", next: "light_sweet_staple" }
+    ]
+  },
+
+  light_sit_ambience: {
+    question: "Quiet or social?",
+    answers: [
+      { text: "Quiet", next: "light_sit_flavor" },
+      { text: "Social", next: "light_sit_flavor" }
+    ]
+  },
+
+  light_sit_flavor: {
+    question: "What flavor direction sounds best?",
+    answers: [
+      { text: "Bright / Fresh / Citrusy", next: "light_fresh_staple" },
+      { text: "Rich / Savory / Fatty", next: "light_rich_staple" },
+      { text: "Spicy / Bold", next: "light_spicy_staple" },
+      { text: "Sweet-forward", next: "light_sweet_staple" }
+    ]
+  },
+
+  heavy_price: {
+    question: "Cheap, mid-range, or high-end?",
+    answers: [
+      { text: "Cheap", next: "heavy_cheap_ambience" },
+      { text: "Mid-range", next: "heavy_mid_ambience" },
+      { text: "High-end", next: "heavy_high_ambience" }
+    ]
+  },
+
+  heavy_cheap_ambience: {
+    question: "Takeout vibe or dine-in vibe?",
+    answers: [
+      { text: "Takeout", next: "heavy_flavor" },
+      { text: "Dine-in", next: "heavy_flavor" }
+    ]
+  },
+
+  heavy_mid_ambience: {
+    question: "Comfort or interesting?",
+    answers: [
+      { text: "Comfort", next: "heavy_flavor" },
+      { text: "Interesting", next: "heavy_flavor" }
+    ]
+  },
+
+  heavy_high_ambience: {
+    question: "Quiet/intimate or lively/upscale?",
+    answers: [
+      { text: "Quiet / Intimate", next: "heavy_flavor" },
+      { text: "Lively / Upscale", next: "heavy_flavor" }
+    ]
+  },
+
+  heavy_flavor: {
+    question: "What flavor direction sounds best?",
+    answers: [
+      { text: "Bright / Fresh / Citrusy", next: "heavy_fresh_staple" },
+      { text: "Rich / Savory / Fatty", next: "heavy_rich_staple" },
+      { text: "Spicy / Bold", next: "heavy_spicy_staple" },
+      { text: "Sweet-forward", next: "heavy_sweet_staple" }
+    ]
+  },
+
+  light_fresh_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "light_fresh_format_bread" },
+      { text: "Rice", next: "light_fresh_format_rice" },
+      { text: "Noodles", next: "light_fresh_format_noodles" },
+      { text: "Meat-heavy / No base", next: "light_fresh_format_meat" }
+    ]
+  },
+  light_rich_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "light_rich_format_bread" },
+      { text: "Rice", next: "light_rich_format_rice" },
+      { text: "Noodles", next: "light_rich_format_noodles" },
+      { text: "Meat-heavy / No base", next: "light_rich_format_meat" }
+    ]
+  },
+  light_spicy_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "light_spicy_format_bread" },
+      { text: "Rice", next: "light_spicy_format_rice" },
+      { text: "Noodles", next: "light_spicy_format_noodles" },
+      { text: "Meat-heavy / No base", next: "light_spicy_format_meat" }
+    ]
+  },
+  light_sweet_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "light_sweet_format_bread" },
+      { text: "Rice", next: "light_sweet_format_rice" },
+      { text: "Noodles", next: "light_sweet_format_noodles" },
+      { text: "Meat-heavy / No base", next: "light_sweet_format_meat" }
+    ]
+  },
+
+  heavy_fresh_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "heavy_fresh_format_bread" },
+      { text: "Rice", next: "heavy_fresh_format_rice" },
+      { text: "Noodles", next: "heavy_fresh_format_noodles" },
+      { text: "Meat-heavy / No base", next: "heavy_fresh_format_meat" }
+    ]
+  },
+  heavy_rich_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "heavy_rich_format_bread" },
+      { text: "Rice", next: "heavy_rich_format_rice" },
+      { text: "Noodles", next: "heavy_rich_format_noodles" },
+      { text: "Meat-heavy / No base", next: "heavy_rich_format_meat" }
+    ]
+  },
+  heavy_spicy_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "heavy_spicy_format_bread" },
+      { text: "Rice", next: "heavy_spicy_format_rice" },
+      { text: "Noodles", next: "heavy_spicy_format_noodles" },
+      { text: "Meat-heavy / No base", next: "heavy_spicy_format_meat" }
+    ]
+  },
+  heavy_sweet_staple: {
+    question: "What kind of base sounds right?",
+    answers: [
+      { text: "Bread / Wheat", next: "heavy_sweet_format_bread" },
+      { text: "Rice", next: "heavy_sweet_format_rice" },
+      { text: "Noodles", next: "heavy_sweet_format_noodles" },
+      { text: "Meat-heavy / No base", next: "heavy_sweet_format_meat" }
+    ]
+  }
+};
+
+function addFormatNode(name, question, mappings) {
+  tree[name] = {
+    question: question,
+    answers: [
+      { text: "Bowl / Mixed together", result: mappings.bowl },
+      { text: "Plated / Separated", result: mappings.plated },
+      { text: "Handheld", result: mappings.handheld },
+      { text: "Shared / Small plates", result: mappings.shared }
+    ]
+  };
+}
+
+addFormatNode("light_fresh_format_bread", "What kind of meal format sounds right?", {
+  bowl: "mediterranean_bowl",
+  plated: "light_mediterranean",
+  handheld: "wraps_deli",
+  shared: "mezze_light"
+});
+addFormatNode("light_fresh_format_rice", "What kind of meal format sounds right?", {
+  bowl: "poke_japanese",
+  plated: "japanese_light",
+  handheld: "sushi_handroll",
+  shared: "sushi_shared"
+});
+addFormatNode("light_fresh_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "pho_vietnamese",
+  plated: "cold_noodles_asian",
+  handheld: "fusion_noodle_wrap",
+  shared: "asian_small_plates"
+});
+addFormatNode("light_fresh_format_meat", "What kind of meal format sounds right?", {
+  bowl: "protein_salad",
+  plated: "grilled_fish_chicken",
+  handheld: "lettuce_wraps",
+  shared: "ceviche_small_plates"
+});
+
+addFormatNode("light_rich_format_bread", "What kind of meal format sounds right?", {
+  bowl: "creamy_pasta_light",
+  plated: "italian_bistro",
+  handheld: "sandwich_melt",
+  shared: "cafe_small_plates"
+});
+addFormatNode("light_rich_format_rice", "What kind of meal format sounds right?", {
+  bowl: "comfort_rice_bowl",
+  plated: "japanese_teishoku_light",
+  handheld: "onigiri_fusion",
+  shared: "dim_sum_light"
+});
+addFormatNode("light_rich_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "ramen_light",
+  plated: "pasta_noodle_light",
+  handheld: "bao_or_wraps",
+  shared: "dumplings_small_plates"
+});
+addFormatNode("light_rich_format_meat", "What kind of meal format sounds right?", {
+  bowl: "protein_plate_light",
+  plated: "rotisserie_or_bistro",
+  handheld: "chicken_sandwich_light",
+  shared: "charcuterie_light"
+});
+
+addFormatNode("light_spicy_format_bread", "What kind of meal format sounds right?", {
+  bowl: "mediterranean_spicy_bowl",
+  plated: "middle_eastern_spiced",
+  handheld: "tacos_light",
+  shared: "mezze_spicy"
+});
+addFormatNode("light_spicy_format_rice", "What kind of meal format sounds right?", {
+  bowl: "thai_indian_mexican_light",
+  plated: "spiced_rice_plate",
+  handheld: "rice_wrap_fusion",
+  shared: "curries_shared_light"
+});
+addFormatNode("light_spicy_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "thai_noodle_bowl",
+  plated: "spicy_noodles",
+  handheld: "korean_fusion_wrap",
+  shared: "asian_spicy_small_plates"
+});
+addFormatNode("light_spicy_format_meat", "What kind of meal format sounds right?", {
+  bowl: "spicy_protein_bowl",
+  plated: "lean_kebab_or_tandoori",
+  handheld: "spicy_tacos_or_wraps",
+  shared: "wings_small_plates_light"
+});
+
+addFormatNode("light_sweet_format_bread", "What kind of meal format sounds right?", {
+  bowl: "brunch_pastry_bowl",
+  plated: "cafe_brunch",
+  handheld: "bakery_sandwich",
+  shared: "brunch_shareables"
+});
+addFormatNode("light_sweet_format_rice", "What kind of meal format sounds right?", {
+  bowl: "teriyaki_poke",
+  plated: "japanese_teriyaki_light",
+  handheld: "musubi_fusion",
+  shared: "asian_sweet_small_plates"
+});
+addFormatNode("light_sweet_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "sweet_asian_noodles",
+  plated: "glazed_noodle_plate",
+  handheld: "bao_sweet_savory",
+  shared: "dumplings_sweet_profile"
+});
+addFormatNode("light_sweet_format_meat", "What kind of meal format sounds right?", {
+  bowl: "sweet_glazed_protein",
+  plated: "teriyaki_or_glazed_fish",
+  handheld: "chicken_biscuit_brunch",
+  shared: "brunch_protein_small_plates"
+});
+
+addFormatNode("heavy_fresh_format_bread", "What kind of meal format sounds right?", {
+  bowl: "loaded_mediterranean_bowl",
+  plated: "greek_or_mediterranean_feast",
+  handheld: "gyros_or_sandwiches",
+  shared: "mezze_hearty"
+});
+addFormatNode("heavy_fresh_format_rice", "What kind of meal format sounds right?", {
+  bowl: "poke_korean_hearty",
+  plated: "japanese_or_hawaiian_plate",
+  handheld: "sushi_burrito",
+  shared: "sushi_shared_hearty"
+});
+addFormatNode("heavy_fresh_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "pho_or_hearty_noodles",
+  plated: "garlic_noodle_plate",
+  handheld: "fusion_wraps_fresh",
+  shared: "asian_shared_hearty_fresh"
+});
+addFormatNode("heavy_fresh_format_meat", "What kind of meal format sounds right?", {
+  bowl: "protein_hearty_bowl",
+  plated: "seafood_or_grill_plate",
+  handheld: "loaded_lettuce_or_pita",
+  shared: "ceviche_grill_shared"
+});
+
+addFormatNode("heavy_rich_format_bread", "What kind of meal format sounds right?", {
+  bowl: "pasta_bowl",
+  plated: "italian_or_american_comfort",
+  handheld: "burger_or_sandwich",
+  shared: "tapas_or_pub_shareables"
+});
+addFormatNode("heavy_rich_format_rice", "What kind of meal format sounds right?", {
+  bowl: "comfort_rice_bowl_heavy",
+  plated: "american_japanese_plate",
+  handheld: "fried_rice_wrap_fusion",
+  shared: "dim_sum_or_chinese_shared"
+});
+addFormatNode("heavy_rich_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "ramen_or_mac",
+  plated: "pasta_or_noodle_entree",
+  handheld: "bao_or_melt",
+  shared: "dumplings_or_noodle_sides"
+});
+addFormatNode("heavy_rich_format_meat", "What kind of meal format sounds right?", {
+  bowl: "bbq_meat_bowl",
+  plated: "steakhouse_or_bbq",
+  handheld: "burger_or_bbq_sandwich",
+  shared: "charcuterie_or_pub_meat"
+});
+
+addFormatNode("heavy_spicy_format_bread", "What kind of meal format sounds right?", {
+  bowl: "spiced_mediterranean_bowl",
+  plated: "middle_eastern_or_north_african",
+  handheld: "tacos_burritos_wraps",
+  shared: "spicy_mezze"
+});
+addFormatNode("heavy_spicy_format_rice", "What kind of meal format sounds right?", {
+  bowl: "mexican_thai_indian_bowl",
+  plated: "curry_or_mexican_plate",
+  handheld: "burrito_or_rice_wrap",
+  shared: "curries_or_mexican_shared"
+});
+addFormatNode("heavy_spicy_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "ramen_thai_korean_noodles",
+  plated: "spicy_noodle_entree",
+  handheld: "korean_fusion_handheld",
+  shared: "asian_spicy_shared"
+});
+addFormatNode("heavy_spicy_format_meat", "What kind of meal format sounds right?", {
+  bowl: "spicy_protein_hearty_bowl",
+  plated: "bbq_kebab_tandoori",
+  handheld: "hot_chicken_tacos_burger",
+  shared: "wings_kebab_shared"
+});
+
+addFormatNode("heavy_sweet_format_bread", "What kind of meal format sounds right?", {
+  bowl: "brunch_comfort_bowl",
+  plated: "brunch_or_glazed_comfort",
+  handheld: "chicken_waffle_sandwich",
+  shared: "brunch_shareables_heavy"
+});
+addFormatNode("heavy_sweet_format_rice", "What kind of meal format sounds right?", {
+  bowl: "teriyaki_or_chinese_bowl",
+  plated: "chinese_or_hawaiian_plate",
+  handheld: "musubi_or_fusion_wrap_heavy",
+  shared: "chinese_shared_sweet"
+});
+addFormatNode("heavy_sweet_format_noodles", "What kind of meal format sounds right?", {
+  bowl: "sweet_savory_noodle_bowl",
+  plated: "lo_mein_or_glazed_noodles",
+  handheld: "bao_bun_sweet_savory",
+  shared: "dumplings_shared_sweet"
+});
+addFormatNode("heavy_sweet_format_meat", "What kind of meal format sounds right?", {
+  bowl: "glazed_meat_bowl",
+  plated: "bbq_or_teriyaki_plate",
+  handheld: "bbq_sandwich_or_burger",
+  shared: "ribs_wings_shared"
+});
+
+const results = {
+  mediterranean_bowl: {
+    title: "Mediterranean bowl / healthy Mediterranean",
+    text: "Fresh, bright, and usually herb-forward.",
+    items: ["Mediterranean", "Greek", "Levantine", "Falafel bowl", "Chicken shawarma bowl"],
+    note: "Strong match for fresh + grain/bread comfort without heaviness."
+  },
+  light_mediterranean: {
+    title: "Light Mediterranean or Greek",
+    text: "Fresh, plated, and clean-tasting.",
+    items: ["Greek", "Mediterranean", "Grilled fish", "Chicken plate", "Salad-forward bistro"],
+    note: "Best when you want freshness and a more composed plate."
+  },
+  wraps_deli: {
+    title: "Wraps, deli, or light sandwich shop",
+    text: "Fresh and handheld.",
+    items: ["Deli", "Sandwich shop", "Mediterranean wraps", "Turkey avocado", "Chicken pesto"],
+    note: "Good for easy, familiar, lighter meals."
+  },
+  mezze_light: {
+    title: "Light mezze / shared Mediterranean",
+    text: "Fresh small plates and spread-based eating.",
+    items: ["Mezze", "Hummus", "Tabbouleh", "Shared dips", "Light tapas"],
+    note: "Best for social grazing."
+  },
+  poke_japanese: {
+    title: "Poke / sushi bowl / Japanese light rice",
+    text: "Clean, bright, rice-based, and fresh.",
+    items: ["Poke", "Sushi bowl", "Japanese rice bowl", "Salmon bowl", "Ahi bowl"],
+    note: "One of the strongest rice-based fresh-light matches."
+  },
+  japanese_light: {
+    title: "Japanese light plate",
+    text: "Simple, clean, and balanced.",
+    items: ["Sushi", "Japanese lunch set", "Grilled salmon", "Rice + fish", "Simple donburi"],
+    note: "Best when you want freshness without a mixed bowl."
+  },
+  sushi_handroll: {
+    title: "Sushi / hand rolls",
+    text: "Fresh and hand-held with a rice base.",
+    items: ["Sushi", "Hand rolls", "Temaki", "Cut rolls", "Seaweed wraps"],
+    note: "The best cultural fit for fresh + rice + handheld."
+  },
+  sushi_shared: {
+    title: "Shared sushi / Japanese small plates",
+    text: "Fresh, social, and easy to share.",
+    items: ["Sushi", "Sashimi", "Hand rolls", "Gyoza", "Japanese appetizers"],
+    note: "Great for social fresh eating."
+  },
+  pho_vietnamese: {
+    title: "Vietnamese / pho / light noodle soup",
+    text: "Fresh, aromatic, and noodle-based.",
+    items: ["Pho", "Bun bowls", "Vietnamese", "Rice noodle soups", "Herb-forward noodle dishes"],
+    note: "A top match for fresh + noodles + bowl."
+  },
+  cold_noodles_asian: {
+    title: "Asian noodle plate or cold noodles",
+    text: "Fresh noodle-based meals with a lighter touch.",
+    items: ["Cold sesame noodles", "Vietnamese noodles", "Japanese noodle dishes", "Light stir-fry noodles"],
+    note: "Works when you want noodles but not deep heaviness."
+  },
+  fusion_noodle_wrap: {
+    title: "Fusion wrap / spring roll direction",
+    text: "Fresh Asian flavors in a hand-held format.",
+    items: ["Spring rolls", "Vietnamese rolls", "Asian fusion wraps", "Lettuce wraps"],
+    note: "A lighter hand-held Asian choice."
+  },
+  asian_small_plates: {
+    title: "Asian small plates",
+    text: "Fresh and shareable with variety.",
+    items: ["Dumplings", "Small noodle dishes", "Bao", "Salads", "Shared starters"],
+    note: "Good when the cuisine signal is Asian but the mood is social."
+  },
+  protein_salad: {
+    title: "Protein-forward salad / bowl",
+    text: "Fresh with minimal starch commitment.",
+    items: ["Chicken salad", "Steak salad", "Fish salad", "Protein bowl", "Cobb-type bowls"],
+    note: "Best for fresh flavors with no strong cultural carb base."
+  },
+  grilled_fish_chicken: {
+    title: "Grilled fish or chicken plate",
+    text: "Simple, fresh, and plated.",
+    items: ["Grill", "Seafood plate", "Chicken plate", "Healthy American", "Mediterranean-adjacent"],
+    note: "When you want freshness and protein without much starch."
+  },
+  lettuce_wraps: {
+    title: "Lettuce wraps / light hand-held protein",
+    text: "Fresh with minimal carb heaviness.",
+    items: ["Lettuce wraps", "Chicken wraps", "Turkey wraps", "Asian lettuce cups"],
+    note: "Lean and practical."
+  },
+  ceviche_small_plates: {
+    title: "Ceviche / light seafood small plates",
+    text: "Bright, acidic, and social.",
+    items: ["Ceviche", "Crudo", "Seafood tapas", "Light appetizers"],
+    note: "A very fresh social endpoint."
+  },
+  creamy_pasta_light: {
+    title: "Lighter pasta / café comfort",
+    text: "Rich but not fully heavy.",
+    items: ["Pasta", "Creamy tomato dishes", "Baked café pasta", "Italian lunch"],
+    note: "A bridge between light intent and comfort craving."
+  },
+  italian_bistro: {
+    title: "Italian bistro / café comfort",
+    text: "Rich, plated, and familiar.",
+    items: ["Italian", "Bistro", "Pasta lunch", "Panini + soup", "Cafe plates"],
+    note: "Strong for rich + bread + plated."
+  },
+  sandwich_melt: {
+    title: "Sandwiches / melts / panini",
+    text: "Rich, familiar, and hand-held.",
+    items: ["Panini", "Melt", "Deli sandwich", "Grilled cheese variations", "Café sandwiches"],
+    note: "Classic rich-but-not-huge choice."
+  },
+  cafe_small_plates: {
+    title: "Café shareables / bakery savory",
+    text: "Rich light bites for sharing.",
+    items: ["Savory pastries", "Boards", "Small café plates", "Flatbreads", "Soup + shareables"],
+    note: "More café than full cultural cuisine."
+  },
+  comfort_rice_bowl: {
+    title: "Comfort rice bowl",
+    text: "Rice-centered but still relatively light.",
+    items: ["Japanese rice bowl", "Chicken rice bowl", "Teriyaki-lite", "Simple donburi"],
+    note: "Best when rice sounds good but you do not want major heaviness."
+  },
+  japanese_teishoku_light: {
+    title: "Japanese comfort plate",
+    text: "Rice, protein, and a plated format.",
+    items: ["Teishoku", "Japanese lunch set", "Grilled fish rice plate", "Simple curry rice"],
+    note: "A composed, balanced endpoint."
+  },
+  onigiri_fusion: {
+    title: "Onigiri / rice snack / fusion handheld",
+    text: "Rice-forward but portable.",
+    items: ["Onigiri", "Rice hand snacks", "Fusion handheld rice dishes"],
+    note: "Niche but useful when rice + hand-held is the signal."
+  },
+  dim_sum_light: {
+    title: "Light dim sum / shared Chinese-adjacent",
+    text: "Rich enough to satisfy, but still lighter than a huge entrée.",
+    items: ["Dim sum", "Dumplings", "Bao", "Shared Chinese appetizers"],
+    note: "A good social endpoint."
+  },
+  ramen_light: {
+    title: "Ramen or lighter noodle comfort",
+    text: "Noodle comfort without going all the way to heavy.",
+    items: ["Ramen", "Noodle soup", "Udon", "Simple pasta bowls"],
+    note: "Strong rich + noodles signal."
+  },
+  pasta_noodle_light: {
+    title: "Pasta or noodle plate",
+    text: "Plated comfort from noodles.",
+    items: ["Pasta", "Udon", "Soba plate", "Noodle entrée"],
+    note: "Use when noodles matter more than the exact culture."
+  },
+  bao_or_wraps: {
+    title: "Bao / wraps / noodle-adjacent handheld",
+    text: "Rich but portable.",
+    items: ["Bao buns", "Wraps", "Stuffed flatbreads", "Fusion hand-helds"],
+    note: "Useful for rich + noodles-ish hand-held cravings."
+  },
+  dumplings_small_plates: {
+    title: "Dumplings / small plate comfort",
+    text: "Rich little bites, social format.",
+    items: ["Dumplings", "Bao", "Gyoza", "Potstickers", "Small Asian plates"],
+    note: "Great shared endpoint."
+  },
+  protein_plate_light: {
+    title: "Light protein plate",
+    text: "Rich, protein-forward, but not a giant heavy dinner.",
+    items: ["Chicken plate", "Rotisserie", "Simple steak salad", "Protein + vegetables"],
+    note: "For when protein matters more than culture."
+  },
+  rotisserie_or_bistro: {
+    title: "Rotisserie / bistro protein",
+    text: "Comforting plated protein without huge starch load.",
+    items: ["Rotisserie chicken", "Bistro chicken", "Roast plates", "French café protein"],
+    note: "A broad but practical endpoint."
+  },
+  chicken_sandwich_light: {
+    title: "Chicken sandwich / light comfort handheld",
+    text: "Rich enough to satisfy, still portable.",
+    items: ["Chicken sandwich", "Turkey club", "Panini", "Hot deli sandwich"],
+    note: "A familiar crowd-pleaser."
+  },
+  charcuterie_light: {
+    title: "Charcuterie / light shared protein",
+    text: "Richer social grazing.",
+    items: ["Charcuterie", "Cheese boards", "Cured meats", "Wine bar food"],
+    note: "Best for low-commitment social eating."
+  },
+  mediterranean_spicy_bowl: {
+    title: "Spiced Mediterranean bowl",
+    text: "Bright-spicy and herbaceous rather than sauce-heavy.",
+    items: ["Harissa bowl", "Spiced shawarma bowl", "Mediterranean with heat"],
+    note: "Good when you want spice but still freshness."
+  },
+  middle_eastern_spiced: {
+    title: "Middle Eastern / North African spiced plate",
+    text: "Bread-forward, spiced, and plated.",
+    items: ["Middle Eastern", "North African", "Shawarma", "Kofta", "Harissa plates"],
+    note: "A strong cultural match for spicy + bread."
+  },
+  tacos_light: {
+    title: "Tacos / lighter Mexican handheld",
+    text: "Spicy, bright, and hand-held.",
+    items: ["Street tacos", "Fish tacos", "Chicken tacos", "Fresh Mexican"],
+    note: "One of the clearest spicy handheld endpoints."
+  },
+  mezze_spicy: {
+    title: "Spicy mezze / shared Middle Eastern",
+    text: "Shared spicy plates with dips and grilled items.",
+    items: ["Spicy mezze", "Harissa dishes", "Shared shawarma plates"],
+    note: "Social and spice-driven."
+  },
+  thai_indian_mexican_light: {
+    title: "Thai, Indian, or Mexican rice-bowl direction",
+    text: "Spicy, rice-based, and lighter than a huge entrée.",
+    items: ["Thai bowl", "Indian rice plate", "Mexican rice bowl", "Curry bowl"],
+    note: "This is one of the strongest cuisine-detection branches."
+  },
+  spiced_rice_plate: {
+    title: "Spiced rice plate",
+    text: "More structured than a bowl but still spice-led.",
+    items: ["Curry plate", "Mexican plate", "Rice + protein", "Indian thali-lite"],
+    note: "Choose this when plated structure matters."
+  },
+  rice_wrap_fusion: {
+    title: "Rice-based fusion handheld",
+    text: "Portable and spice-forward.",
+    items: ["Burrito-lite", "Rice wrap", "Fusion roll", "Stuffed wrap"],
+    note: "A practical hand-held endpoint."
+  },
+  curries_shared_light: {
+    title: "Shared curries / spicy small plates",
+    text: "Spice-led and communal.",
+    items: ["Thai shared dishes", "Indian curries", "Mexican shareables"],
+    note: "Best for spice with a group."
+  },
+  thai_noodle_bowl: {
+    title: "Thai or spicy noodle bowl",
+    text: "Noodles plus spice is a very strong cuisine signal.",
+    items: ["Pad Thai", "Drunken noodles", "Spicy ramen", "Korean noodles"],
+    note: "One of the best predictors of Thai or Korean direction."
+  },
+  spicy_noodles: {
+    title: "Spicy noodle plate",
+    text: "Sauced noodles with strong flavor.",
+    items: ["Spicy noodles", "Dan dan style", "Korean noodles", "Thai entrées"],
+    note: "Use when the format is more plate than soup bowl."
+  },
+  korean_fusion_wrap: {
+    title: "Korean fusion / spicy wrap",
+    text: "Spicy portable Asian-food direction.",
+    items: ["Korean tacos", "Spicy wraps", "Fusion burritos", "Bao with heat"],
+    note: "A good hand-held tie between cultures."
+  },
+  asian_spicy_small_plates: {
+    title: "Spicy Asian small plates",
+    text: "Shareable, bold, and punchy.",
+    items: ["Korean starters", "Thai appetizers", "Spicy dumplings", "Wings"],
+    note: "Great for a table that wants bold variety."
+  },
+  spicy_protein_bowl: {
+    title: "Spicy protein bowl",
+    text: "Lean toward bowls with heat and protein.",
+    items: ["Chicken bowl", "Steak bowl", "Tandoori bowl", "Shawarma bowl with heat"],
+    note: "Less carb-driven, more protein-driven."
+  },
+  lean_kebab_or_tandoori: {
+    title: "Kebab / tandoori / spiced grill",
+    text: "Spice-led protein on a plate.",
+    items: ["Kebabs", "Tandoori chicken", "Spiced grill", "Shawarma plate"],
+    note: "A strong meat-forward cultural branch."
+  },
+  spicy_tacos_or_wraps: {
+    title: "Spicy tacos / wraps",
+    text: "Fast, spicy, and hand-held.",
+    items: ["Tacos", "Spicy wraps", "Buffalo chicken wrap", "Korean tacos"],
+    note: "A very common real-world choice."
+  },
+  wings_small_plates_light: {
+    title: "Wings / spicy small plates",
+    text: "Shared spice-forward snacking.",
+    items: ["Wings", "Small spicy bites", "Kebabs", "Appetizers with heat"],
+    note: "Social and bold."
+  },
+  brunch_pastry_bowl: {
+    title: "Brunch / pastry / café sweet direction",
+    text: "Sweet-forward without being full dessert.",
+    items: ["Yogurt bowl", "Granola", "Acai", "Pastries", "French toast light"],
+    note: "A brunch-heavy branch."
+  },
+  cafe_brunch: {
+    title: "Café brunch",
+    text: "Sweet-ish and plated, often breakfast-adjacent.",
+    items: ["Brunch café", "French toast", "Pancakes", "Bakery breakfast"],
+    note: "A clear brunch signal."
+  },
+  bakery_sandwich: {
+    title: "Bakery / café handheld",
+    text: "Sweet-leaning or brunch-adjacent hand-helds.",
+    items: ["Breakfast sandwich", "Croissant sandwich", "Bakery items"],
+    note: "Light, portable, and café-centered."
+  },
+  brunch_shareables: {
+    title: "Brunch shareables",
+    text: "Social breakfast-café direction.",
+    items: ["Pastries", "Toast boards", "Bakery assortments", "Shared brunch plates"],
+    note: "Best for casual social sweet-leaning food."
+  },
+  teriyaki_poke: {
+    title: "Teriyaki / poke light",
+    text: "Sweet-savory with a rice base.",
+    items: ["Teriyaki bowl", "Sweet poke sauce", "Japanese rice bowl", "Hawaiian bowl"],
+    note: "A strong sweet-forward rice branch."
+  },
+  japanese_teriyaki_light: {
+    title: "Japanese teriyaki / Hawaiian plate light",
+    text: "Balanced sweet-savory rice plate.",
+    items: ["Teriyaki chicken", "Japanese plate", "Light Hawaiian food"],
+    note: "Best when sweetness is savory, not dessert."
+  },
+  musubi_fusion: {
+    title: "Musubi / sweet-savory hand-held rice",
+    text: "Rice-based, portable, and slightly sweet.",
+    items: ["Musubi", "Teriyaki wrap", "Fusion rice hand-held"],
+    note: "A niche but real craving."
+  },
+  asian_sweet_small_plates: {
+    title: "Asian sweet-savory small plates",
+    text: "Sweet-glazed appetizers and shared bites.",
+    items: ["Dumplings", "Buns", "Glazed skewers", "Appetizers"],
+    note: "A social endpoint."
+  },
+  sweet_asian_noodles: {
+    title: "Sweet-savory Asian noodles",
+    text: "Noodles with glaze or sweeter sauce direction.",
+    items: ["Yakisoba", "Lo mein", "Sweet soy noodles", "Glazed noodle bowls"],
+    note: "Strong noodle + sweet-savory branch."
+  },
+  glazed_noodle_plate: {
+    title: "Glazed noodle plate",
+    text: "Plated noodles with sweet-savory sauce.",
+    items: ["Lo mein", "Yakisoba", "Sauced noodles", "Asian noodle plates"],
+    note: "Familiar and satisfying."
+  },
+  bao_sweet_savory: {
+    title: "Bao / buns / sweet-savory hand-helds",
+    text: "Portable sweet-savory Asian direction.",
+    items: ["Bao buns", "Sweet-savory sandwiches", "Fusion hand-helds"],
+    note: "A smaller but distinct branch."
+  },
+  dumplings_sweet_profile: {
+    title: "Dumplings / small plates with sweeter profile",
+    text: "Social Asian bites with glaze-forward flavor.",
+    items: ["Dumplings", "Buns", "Sweet glazed bites", "Shared appetizers"],
+    note: "Good for mixed tables."
+  },
+  sweet_glazed_protein: {
+    title: "Sweet-glazed protein",
+    text: "Protein-forward with a sweet-savory glaze.",
+    items: ["Teriyaki chicken", "Glazed salmon", "Sweet soy protein", "Hawaiian chicken"],
+    note: "A protein-led sweet-savory branch."
+  },
+  teriyaki_or_glazed_fish: {
+    title: "Teriyaki / glazed fish or chicken plate",
+    text: "Plated, sweet-savory, and fairly light.",
+    items: ["Teriyaki", "Glazed salmon", "Chicken plate", "Japanese-Hawaiian direction"],
+    note: "Best when you want savory sweetness."
+  },
+  chicken_biscuit_brunch: {
+    title: "Brunch hand-held / chicken biscuit direction",
+    text: "A sweet-rich brunch-like portable choice.",
+    items: ["Chicken biscuit", "Breakfast sandwich", "Sweet-savory brunch items"],
+    note: "More brunch than dinner cuisine."
+  },
+  brunch_protein_small_plates: {
+    title: "Brunch protein shareables",
+    text: "Sweet-savory social café food.",
+    items: ["Chicken and waffles bites", "Brunch sides", "Bakery protein plates"],
+    note: "A social brunch endpoint."
+  },
+
+  loaded_mediterranean_bowl: {
+    title: "Hearty Mediterranean bowl",
+    text: "Fresh but filling Mediterranean direction.",
+    items: ["Shawarma bowl", "Loaded Greek bowl", "Falafel + protein bowl", "Mediterranean feast bowl"],
+    note: "Freshness with substance."
+  },
+  greek_or_mediterranean_feast: {
+    title: "Greek / Mediterranean feast",
+    text: "Plated and satisfying without feeling greasy.",
+    items: ["Greek", "Mediterranean", "Mixed grill", "Chicken plate", "Seafood plate"],
+    note: "A strong heavy-but-fresh plated branch."
+  },
+  gyros_or_sandwiches: {
+    title: "Gyros / shawarma / hearty sandwiches",
+    text: "Bread-forward, fresh-ish, and filling.",
+    items: ["Gyros", "Shawarma", "Pita sandwiches", "Mediterranean wraps"],
+    note: "One of the clearest bread-heavy fresh results."
+  },
+  mezze_hearty: {
+    title: "Hearty mezze / Mediterranean shared",
+    text: "Shared spreads and grilled items with some heft.",
+    items: ["Mezze", "Mixed grill", "Shared dips", "Pita spreads", "Skewers"],
+    note: "Social and satisfying."
+  },
+  poke_korean_hearty: {
+    title: "Hearty poke / Korean / rice-bowl direction",
+    text: "Fresh flavors but enough substance to count as dinner.",
+    items: ["Poke", "Korean bowls", "Bibimbap-adjacent", "Rice bowls", "Hawaiian bowls"],
+    note: "A great heavy-fresh-rice signal."
+  },
+  japanese_or_hawaiian_plate: {
+    title: "Japanese or Hawaiian plate",
+    text: "Fresh-ish but substantial plated meal.",
+    items: ["Japanese plate lunch", "Hawaiian plate", "Fish rice plate", "Teriyaki plate"],
+    note: "Best when you want a structured plate."
+  },
+  sushi_burrito: {
+    title: "Sushi burrito / hearty rice hand-held",
+    text: "Fresh but portable and filling.",
+    items: ["Sushi burrito", "Large hand rolls", "Rice wraps"],
+    note: "A niche but valid branch."
+  },
+  sushi_shared_hearty: {
+    title: "Shared sushi / Japanese dinner",
+    text: "Fresh, social, and substantial enough for a meal.",
+    items: ["Sushi dinner", "Rolls", "Sashimi", "Japanese appetizers"],
+    note: "Social fresh-heavy branch."
+  },
+  pho_or_hearty_noodles: {
+    title: "Pho / hearty noodle soup",
+    text: "Fresh herbs with enough substance to fill you up.",
+    items: ["Pho", "Bun bo hue", "Hearty Vietnamese noodles", "Big soup bowls"],
+    note: "Fresh-noodle-heavy bowl signal."
+  },
+  garlic_noodle_plate: {
+    title: "Garlic noodles / hearty Asian noodle plate",
+    text: "Fresh-ish but substantial noodle entrée.",
+    items: ["Garlic noodles", "Asian noodle plates", "Vietnamese noodle entrées"],
+    note: "Good when you want noodles without soup."
+  },
+  fusion_wraps_fresh: {
+    title: "Fresh fusion wraps",
+    text: "Portable but still substantial.",
+    items: ["Rice-paper wraps", "Asian wraps", "Large fresh wraps"],
+    note: "More practical than classic cuisine."
+  },
+  asian_shared_hearty_fresh: {
+    title: "Shared Asian dishes, fresher direction",
+    text: "Social table format without leaning too greasy.",
+    items: ["Vietnamese appetizers", "Japanese starters", "Fresh Asian shared plates"],
+    note: "For a group that wants variety."
+  },
+  protein_hearty_bowl: {
+    title: "Hearty protein bowl",
+    text: "Freshness matters, but fullness matters more.",
+    items: ["Chicken bowl", "Steak bowl", "Protein + greens", "Loaded salad bowls"],
+    note: "Protein first, cuisine second."
+  },
+  seafood_or_grill_plate: {
+    title: "Seafood or grill plate",
+    text: "Fresh-leaning but still dinner-sized.",
+    items: ["Seafood grill", "Fish entrée", "Chicken entrée", "Modern grill"],
+    note: "A broad restaurant-friendly endpoint."
+  },
+  loaded_lettuce_or_pita: {
+    title: "Loaded pita / fresh hand-held",
+    text: "Fresh-ish, hand-held, and satisfying.",
+    items: ["Pita", "Loaded wraps", "Protein wraps", "Mediterranean hand-helds"],
+    note: "A practical sandwich-adjacent branch."
+  },
+  ceviche_grill_shared: {
+    title: "Fresh shared seafood / grill appetizers",
+    text: "Shared food with acid and smoke.",
+    items: ["Ceviche", "Seafood appetizers", "Shared grilled plates", "Tapas"],
+    note: "Best for social dining."
+  },
+  pasta_bowl: {
+    title: "Pasta bowl / rich comfort bowl",
+    text: "This is classic rich comfort food.",
+    items: ["Pasta", "Mac and cheese", "Bolognese", "Cream sauces", "Italian comfort"],
+    note: "One of the strongest rich+bread/wheat+bowl matches."
+  },
+  italian_or_american_comfort: {
+    title: "Italian or American comfort",
+    text: "Plated, rich, familiar, and filling.",
+    items: ["Italian", "American grill", "Chicken parm", "Steakhouse sides", "Comfort entrées"],
+    note: "Very common real-world endpoint."
+  },
+  burger_or_sandwich: {
+    title: "Burger / sandwich / pub food",
+    text: "Rich, handheld, and familiar.",
+    items: ["Burger", "Sandwich", "Pub food", "Fried chicken sandwich", "French dip"],
+    note: "A top handheld comfort result."
+  },
+  tapas_or_pub_shareables: {
+    title: "Tapas / pub shareables",
+    text: "Rich shared comfort and snackable plates.",
+    items: ["Tapas", "Pub appetizers", "Flatbreads", "Fries", "Shared comfort foods"],
+    note: "Social but still familiar."
+  },
+  comfort_rice_bowl_heavy: {
+    title: "Hearty comfort rice bowl",
+    text: "Rice-based comfort with more weight.",
+    items: ["Katsu bowl", "Teriyaki bowl", "Fried rice", "Donburi", "Rice + gravy dishes"],
+    note: "Rice matters, but comfort matters more."
+  },
+  american_japanese_plate: {
+    title: "American-Japanese comfort plate",
+    text: "A plated comfort result where rice is the anchor.",
+    items: ["Katsu plate", "Teriyaki plate", "Japanese curry", "Plate lunch"],
+    note: "A good bridge between familiar and Asian comfort."
+  },
+  fried_rice_wrap_fusion: {
+    title: "Fusion hand-held / rice-heavy comfort",
+    text: "Portable comfort with a rice influence.",
+    items: ["Stuffed wraps", "Rice burritos", "Fusion handhelds"],
+    note: "Less traditional, more practical."
+  },
+  dim_sum_or_chinese_shared: {
+    title: "Chinese shared / dim sum / family-style",
+    text: "Rich shared dishes with a rice-centered comfort vibe.",
+    items: ["Chinese", "Dim sum", "Family-style Chinese", "Shared rice dishes"],
+    note: "One of the clearest shared rich-rice endpoints."
+  },
+  ramen_or_mac: {
+    title: "Ramen / mac / heavy noodle comfort",
+    text: "Deep comfort through noodles.",
+    items: ["Ramen", "Mac and cheese", "Rich pasta", "Creamy noodle bowls"],
+    note: "Noodles plus richness is a powerful predictor."
+  },
+  pasta_or_noodle_entree: {
+    title: "Pasta or hearty noodle entrée",
+    text: "Plated noodle-centered comfort.",
+    items: ["Italian pasta", "Lo mein", "Udon entrée", "Creamy noodles"],
+    note: "Use when the exact cuisine is secondary to noodle comfort."
+  },
+  bao_or_melt: {
+    title: "Bao / melt / rich hand-held comfort",
+    text: "Portable, rich, and satisfying.",
+    items: ["Bao", "Melts", "Stuffed breads", "Sandwiches"],
+    note: "A hybrid endpoint."
+  },
+  dumplings_or_noodle_sides: {
+    title: "Dumplings / rich noodle sides / shareables",
+    text: "Shared comfort in bite-sized form.",
+    items: ["Dumplings", "Potstickers", "Mac bites", "Shared noodle sides"],
+    note: "Social comfort."
+  },
+  bbq_meat_bowl: {
+    title: "BBQ or meat bowl",
+    text: "Heavy, rich, and protein-driven.",
+    items: ["BBQ bowl", "Loaded meat bowl", "Rice + brisket", "Protein-heavy comfort bowls"],
+    note: "For when you want meat first."
+  },
+  steakhouse_or_bbq: {
+    title: "Steakhouse / BBQ / heavy grill",
+    text: "The clearest plated result for heavy rich meat.",
+    items: ["Steakhouse", "BBQ", "Prime rib", "Ribs", "Mixed grill"],
+    note: "One of the strongest final endpoints in the tree."
+  },
+  burger_or_bbq_sandwich: {
+    title: "Burger / BBQ sandwich / heavy hand-held",
+    text: "Portable but still fully indulgent.",
+    items: ["Burger", "Pulled pork sandwich", "Brisket sandwich", "Chicken sandwich"],
+    note: "High-confidence comfort branch."
+  },
+  charcuterie_or_pub_meat: {
+    title: "Charcuterie / pub meat shareables",
+    text: "Rich shared protein and comfort snacks.",
+    items: ["Charcuterie", "Pub meats", "Sliders", "Shared sausages", "Appetizers"],
+    note: "Social meat-forward endpoint."
+  },
+  spiced_mediterranean_bowl: {
+    title: "Spiced Mediterranean bowl",
+    text: "Hearty, spicy, and grain-or-bread adjacent.",
+    items: ["Harissa bowl", "Shawarma bowl", "Spiced grain bowl", "Kofta bowl"],
+    note: "Strong for spice + bread/grain cultures."
+  },
+  middle_eastern_or_north_african: {
+    title: "Middle Eastern / North African entrée",
+    text: "Spiced, plated, and satisfying.",
+    items: ["Shawarma plate", "Kofta", "Tagine-style dishes", "Harissa chicken", "Kebab plates"],
+    note: "A strong plated spicy-bread endpoint."
+  },
+  tacos_burritos_wraps: {
+    title: "Tacos / burritos / spicy wraps",
+    text: "Probably the most common spicy handheld result.",
+    items: ["Tacos", "Burritos", "Quesadillas", "Wraps", "Mexican handhelds"],
+    note: "Extremely high-confidence everyday endpoint."
+  },
+  spicy_mezze: {
+    title: "Spicy mezze / shared Middle Eastern",
+    text: "Shared spice-led plates with bread and dips.",
+    items: ["Spicy mezze", "Harissa dishes", "Shared kebabs", "Dips + breads"],
+    note: "A more social version of the same branch."
+  },
+  mexican_thai_indian_bowl: {
+    title: "Mexican / Thai / Indian bowl",
+    text: "This is one of the strongest cuisine-detection nodes in the chart.",
+    items: ["Mexican rice bowl", "Thai curry bowl", "Indian rice bowl", "Burrito bowl"],
+    note: "Spicy + rice + bowl is a huge predictor of these cuisines."
+  },
+  curry_or_mexican_plate: {
+    title: "Curry plate / Mexican plate / spiced rice entrée",
+    text: "Plated spice-forward comfort.",
+    items: ["Indian curry plate", "Thai curry plate", "Mexican combo plate", "Rice + protein entrée"],
+    note: "A structured version of the spicy rice craving."
+  },
+  burrito_or_rice_wrap: {
+    title: "Burrito / rice wrap / spicy hand-held",
+    text: "Portable, filling, and spice-led.",
+    items: ["Burrito", "Wrap", "Stuffed hand-held", "Large taco-style meals"],
+    note: "A very common end result."
+  },
+  curries_or_mexican_shared: {
+    title: "Shared curries / Mexican table food",
+    text: "Best for groups who want bold food.",
+    items: ["Curries", "Thai shared dishes", "Indian shared dishes", "Mexican shareables"],
+    note: "Social spicy-rice endpoint."
+  },
+  ramen_thai_korean_noodles: {
+    title: "Ramen / Thai / Korean noodle bowl",
+    text: "A major cuisine signal: bold flavors plus noodles in a bowl.",
+    items: ["Ramen", "Pad Thai", "Drunken noodles", "Korean noodle bowls", "Spicy noodle soups"],
+    note: "One of the strongest noodle-based detection branches."
+  },
+  spicy_noodle_entree: {
+    title: "Spicy noodle entrée",
+    text: "Big flavor with noodles, plated style.",
+    items: ["Pad see ew", "Spicy lo mein", "Korean noodles", "Dan dan style dishes"],
+    note: "When noodles matter but soup does not."
+  },
+  korean_fusion_handheld: {
+    title: "Korean fusion / spicy hand-held",
+    text: "Bold Asian flavors in a portable form.",
+    items: ["Korean tacos", "Bao with heat", "Fusion sandwiches", "Spicy wraps"],
+    note: "A hybrid but useful branch."
+  },
+  asian_spicy_shared: {
+    title: "Asian spicy shared plates",
+    text: "Shared bold dishes and appetizers.",
+    items: ["Korean appetizers", "Thai shared dishes", "Spicy dumplings", "Wings", "Small plates"],
+    note: "Social bold noodle-adjacent endpoint."
+  },
+  spicy_protein_hearty_bowl: {
+    title: "Spicy protein bowl",
+    text: "Protein-forward, hearty, and bold.",
+    items: ["Chicken bowl", "Steak bowl", "Kebab bowl", "Tandoori bowl"],
+    note: "For when spice matters more than the starch."
+  },
+  bbq_kebab_tandoori: {
+    title: "BBQ / kebab / tandoori plate",
+    text: "Plated spicy protein with heavy dinner energy.",
+    items: ["BBQ", "Kebabs", "Tandoori", "Spiced grill plates", "Mixed grill"],
+    note: "The clearest spicy-meat plated result."
+  },
+  hot_chicken_tacos_burger: {
+    title: "Hot chicken / tacos / spicy burger",
+    text: "Hand-held and bold.",
+    items: ["Hot chicken sandwich", "Spicy burger", "Tacos", "Buffalo wrap"],
+    note: "Very common real-world choice."
+  },
+  wings_kebab_shared: {
+    title: "Wings / kebabs / spicy shared meat",
+    text: "Shared protein with a heat-forward profile.",
+    items: ["Wings", "Kebabs", "Skewers", "Shared meat starters"],
+    note: "Great for groups."
+  },
+  brunch_comfort_bowl: {
+    title: "Brunch comfort bowl",
+    text: "Sweet-forward and filling without going full dessert.",
+    items: ["French toast bowl ideas", "Breakfast hash", "Sweet brunch bowls", "Loaded breakfast bowls"],
+    note: "A brunch-heavy endpoint."
+  },
+  brunch_or_glazed_comfort: {
+    title: "Brunch or glazed comfort plate",
+    text: "Sweet-rich plated comfort.",
+    items: ["French toast", "Pancakes", "Chicken and waffles", "Brunch platters"],
+    note: "Best when sweet means brunch, not dessert."
+  },
+  chicken_waffle_sandwich: {
+    title: "Chicken-and-waffle / brunch handheld",
+    text: "Portable sweet-rich comfort.",
+    items: ["Chicken biscuit", "Chicken and waffle sandwich", "Breakfast sandwich"],
+    note: "A playful comfort endpoint."
+  },
+  brunch_shareables_heavy: {
+    title: "Heavy brunch shareables",
+    text: "Sweet-savory social comfort.",
+    items: ["Pastry boards", "Shared brunch plates", "Bakery assortments", "Breakfast sides"],
+    note: "A group brunch signal."
+  },
+  teriyaki_or_chinese_bowl: {
+    title: "Teriyaki / Chinese bowl / sweet-savory rice comfort",
+    text: "Probably the most common sweet-savory rice result.",
+    items: ["Teriyaki bowl", "Orange chicken bowl", "Chinese rice bowl", "Hawaiian bowl"],
+    note: "Very high everyday relevance."
+  },
+  chinese_or_hawaiian_plate: {
+    title: "Chinese or Hawaiian plate",
+    text: "Plated sweet-savory, rice-based comfort.",
+    items: ["Chinese combo plate", "Hawaiian plate lunch", "Teriyaki plate", "Glazed chicken plate"],
+    note: "A classic sweet-savory plated result."
+  },
+  musubi_or_fusion_wrap_heavy: {
+    title: "Musubi / fusion wrap / heavy hand-held rice",
+    text: "Portable but rice-centered and sweet-savory.",
+    items: ["Musubi", "Teriyaki wrap", "Fusion burrito", "Rice hand-helds"],
+    note: "Niche but distinct."
+  },
+  chinese_shared_sweet: {
+    title: "Chinese shared / sweet-savory family style",
+    text: "Shared sweet-savory comfort dishes.",
+    items: ["Chinese family-style", "Orange chicken", "Sesame chicken", "Shared stir-fry"],
+    note: "A very common group endpoint."
+  },
+  sweet_savory_noodle_bowl: {
+    title: "Sweet-savory noodle bowl",
+    text: "Noodles with glaze-forward comfort.",
+    items: ["Yakisoba", "Lo mein", "Sweet soy noodle bowls", "Stir-fry noodles"],
+    note: "A strong sweet-savory noodle branch."
+  },
+  lo_mein_or_glazed_noodles: {
+    title: "Lo mein / glazed noodle entrée",
+    text: "Plated noodle comfort with a sweeter sauce profile.",
+    items: ["Lo mein", "Yakisoba", "Sauced noodles", "Stir-fried noodle plates"],
+    note: "High familiarity."
+  },
+  bao_bun_sweet_savory: {
+    title: "Bao / buns / sweet-savory handheld",
+    text: "Portable Asian sweet-savory comfort.",
+    items: ["Bao buns", "Asian sandwiches", "Fusion hand-helds"],
+    note: "A smaller but valid branch."
+  },
+  dumplings_shared_sweet: {
+    title: "Dumplings / sweet-savory shared plates",
+    text: "Shared Asian comfort with glaze-led flavors.",
+    items: ["Dumplings", "Buns", "Shared appetizers", "Glazed bites"],
+    note: "Great for a group."
+  },
+  glazed_meat_bowl: {
+    title: "Glazed meat bowl",
+    text: "Protein-forward, sweet-savory, and hearty.",
+    items: ["Teriyaki beef bowl", "Chicken bowl", "Glazed pork bowl", "Hawaiian bowl"],
+    note: "Protein plus sweetness is the signal."
+  },
+  bbq_or_teriyaki_plate: {
+    title: "BBQ or teriyaki plate",
+    text: "Plated sweet-savory meat comfort.",
+    items: ["BBQ plate", "Teriyaki plate", "Ribs", "Glazed chicken entrée"],
+    note: "Heavy sweet-savory plated endpoint."
+  },
+  bbq_sandwich_or_burger: {
+    title: "BBQ sandwich / burger / sweet-savory handheld",
+    text: "Portable indulgent comfort.",
+    items: ["BBQ sandwich", "Burger", "Pulled pork", "Chicken sandwich"],
+    note: "A very common comfort choice."
+  },
+  ribs_wings_shared: {
+    title: "Ribs / wings / shared sweet-savory meat",
+    text: "Shared sticky comfort food.",
+    items: ["Ribs", "Wings", "Shared BBQ platters", "Meat appetizers"],
+    note: "Best for a group that wants indulgence."
+  }
+};
+
+let current = "start";
+let history = [];
+let chosen = [];
+
+const questionEl = document.getElementById("question");
+const answersEl = document.getElementById("answers");
+const pathEl = document.getElementById("path");
+const resultEl = document.getElementById("result");
+const resultTitleEl = document.getElementById("resultTitle");
+const resultTextEl = document.getElementById("resultText");
+const resultListEl = document.getElementById("resultList");
+const resultNoteEl = document.getElementById("resultNote");
+const backBtn = document.getElementById("backBtn");
+const resetBtn = document.getElementById("resetBtn");
+
+function drawQuestion(key) {
+  current = key;
+  const node = tree[key];
+  resultEl.style.display = "none";
+  questionEl.textContent = node.question;
+  answersEl.innerHTML = "";
+
+  node.answers.forEach(function(ans) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "answer-btn";
+    btn.textContent = ans.text;
+    btn.onclick = function() {
+      history.push(current);
+      chosen.push(ans.text);
+      if (ans.next) {
+        drawQuestion(ans.next);
+      } else if (ans.result) {
+        drawResult(ans.result);
+      }
+    };
+    answersEl.appendChild(btn);
+  });
+
+  pathEl.textContent = chosen.length ? "Path: " + chosen.join(" → ") : "";
+  backBtn.disabled = history.length === 0;
+}
+
+function drawResult(key) {
+  const res = results[key];
+  questionEl.textContent = "Result";
+  answersEl.innerHTML = "";
+  resultTitleEl.textContent = res.title;
+  resultTextEl.textContent = res.text;
+  resultListEl.innerHTML = "";
+  resultNoteEl.textContent = res.note || "";
+
+  res.items.forEach(function(item) {
+    const li = document.createElement("li");
+    li.textContent = item;
+    resultListEl.appendChild(li);
+  });
+
+  resultEl.style.display = "block";
+  pathEl.textContent = chosen.length ? "Path: " + chosen.join(" → ") : "";
+  backBtn.disabled = history.length === 0;
+}
+
+function goBack() {
+  if (!history.length) return;
+  chosen.pop();
+  const prev = history.pop();
+  drawQuestion(prev);
+}
+
+function resetFlow() {
+  history = [];
+  chosen = [];
+  drawQuestion("start");
+}
+
+backBtn.onclick = goBack;
+resetBtn.onclick = resetFlow;
+
+drawQuestion("start");
+</script>
+</body>
+</html>
